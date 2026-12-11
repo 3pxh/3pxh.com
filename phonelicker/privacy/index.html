@@ -79,7 +79,7 @@
 <script>
   // Decode the address at runtime so it never appears in the HTML source.
   document.querySelectorAll(".email").forEach(function (el) {
-    var addr = atob("dGVhbUAzcHhoLmNvbQ=="), a = document.createElement("a");
+    var addr = atob("cGhvbmVsaWNrZXJAM3B4aC5jb20="), a = document.createElement("a");
     a.href = "mailto:" + addr + "?subject=Phone%20Licker"; a.textContent = addr; el.replaceWith(a);
   });
 </script>
