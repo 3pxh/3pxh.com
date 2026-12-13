@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hive</title>
+<meta name="description" content="Hive: a strategy game about directing a swarm. Play in the browser, against the AI or people online.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#12151a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12151a; color: #d7dce4; font: 18px/1.5 system-ui, sans-serif; overscroll-behavior: none; }
+  #glcanvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Never seen or touched: it is here for its keyboard. 16px stops iOS zooming in on it. */
+  #typing { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
+  #cover, #turn { position: fixed; inset: 0; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #12151a; }
+  #cover { display: flex; }
+  #cover[hidden] { display: none; }
+  #cover h1 { margin: 0; font-size: 44px; letter-spacing: 2px; }
+  #cover p { margin: 8px 0 20px; max-width: 640px; color: #9aa3b0; overflow-wrap: anywhere; }
+  #cover button { font: inherit; padding: 10px 28px; color: #d7dce4; background: #202631; border: 1px solid #4aa3ff; cursor: pointer; }
+  #turn { display: none; }
+  @media (orientation: portrait) and (max-width: 500px) and (pointer: coarse) { #turn { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1" data-wasm="hive-cba551d1d76c.wasm"></canvas>
+<input id="typing" tabindex="-1" aria-hidden="true" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+<div id="cover"><h1>HIVE</h1><p id="doing">Loading...</p></div>
+<div id="turn">Turn your phone sideways to play.</div>
+<noscript>Hive needs JavaScript.</noscript>
+<script src="gl-3e40bcbd9645.js"></script>
+<script src="hive-89ded801a50b.js"></script>
+</body>
+</html>

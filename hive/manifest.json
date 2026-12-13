@@ -1,0 +1,10 @@
+{
+  "name": "Hive",
+  "short_name": "Hive",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#12151a",
+  "theme_color": "#12151a",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
