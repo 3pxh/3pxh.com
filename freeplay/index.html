@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><script>window.TRAY_API="https://remote.3pxh.com/tray";window.TRAY_BUILD="aed1dbf";window.TRAY_WASM="world-aed1dbf.wasm"</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free Play Experiment</title>
+<html lang="en"><head><script>window.TRAY_API="https://remote.3pxh.com/tray";window.TRAY_BUILD="5189336";window.TRAY_WASM="world-5189336.wasm"</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free Play Experiment</title>
 <style>
 :root{--rim:#e3a6a8;--ink:#4a1f3d;--paper:#fbeae6;--hot:#d9452f}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--rim);color:var(--ink);font:17px/1.45 "Avenir Next","Gill Sans",Optima,sans-serif;overflow:hidden}
@@ -144,12 +144,14 @@ function draw(){const p=W.draw()>>2,F=new Float32Array(mem.buffer),H=F.subarray(
   if(gr>.8){const fx=x+bx*.7,fy=y+by*.7,pc=mix(PET[kd%3],[60,30,60],dark*.25),rp=2+6*bl;for(let k2=0;k2<5;k2++){const a=k2/5*6.2832+id;X.fillStyle=rgb(pc,.92);X.beginPath();X.ellipse(fx+Math.cos(a)*rp*.8,fy+Math.sin(a)*rp*.8,rp*.75,rp*.42,a,0,7);X.fill()}X.fillStyle=rgb([236,196,96]);X.beginPath();X.arc(fx,fy,1.4+1.2*bl,0,7);X.fill()}}
  for(const i of ord){const q=S+i*SF,id=F[q],sl=F[q+11],r=F[q+3]*(sl>.5?1+Math.sin(br*6.2832-i*.12)*.025*sl:1),sp=F[q+7],mo=F[q+8],ch=F[q+9],wa=F[q+10],tr=F[q+12],cr=F[q+13],fl=F[q+14],li=F[q+15],gl=F[q+16],lx=F[q+18],ly=F[q+19],op=F[q+22],ro=F[q+23];radius.set(id,r);let x=F[q+1],y=F[q+2];
   // rocking by itself (an unread sign): it tilts side to side about once a second and a half, with a soft hollow knock at one end of the swing
-  let tilt=0;if(ro>.02){const ph=T*.0654+id*.7;tilt=Math.sin(ph)*ro;x+=tilt*7;y-=Math.abs(tilt)*2.5;const side=Math.cos(ph)>0,was=rockAt.get(id);if(was===true&&!side&&ro>.15)knock(id,1.2*ro,true);rockAt.set(id,side)}else rockAt.delete(id);if(ch>.2){x+=Math.sin(T*1.9+i)*ch*1.1;y+=Math.cos(T*2.3+i*2)*ch*1.1}y-=li*5-Math.sin(T*.05+i)*fl*2;
+  let tilt=0;if(ro>.02){const ph=T*.0654+id*.7;tilt=Math.sin(ph)*ro;x+=tilt*7;y-=Math.abs(tilt)*2.5;const side=Math.cos(ph)>0,was=rockAt.get(id);if(was===true&&!side&&ro>.15)knock(id,1.2*ro,true);rockAt.set(id,side)}else rockAt.delete(id);y-=li*5-Math.sin(T*.05+i)*fl*2;
   const t=F[q+4]+F[q+5]+F[q+6];let c=[178,158,160];if(t>0){let v=[0,0,0];for(let k=0;k<3;k++)for(let j=0;j<3;j++)v[j]+=F[q+4+k]/t*KC[k][j];c=mix(c,v,Math.min(1,t))}c=mix(c,base,sl*.22);if(ch>.2)c=mix(c,[214,210,250],.14*Math.min(1,ch));c=mix(c,[40,18,44],dark*.2);
   if(dark>.3&&tr>.2||wa>.3){const a=Math.max((wa-.3)*.25,dark*tr*.22),G=X.createRadialGradient(x,y,r*.9,x,y,r*1.8);G.addColorStop(0,rgb([255,214,150],a));G.addColorStop(1,rgb([255,214,150],0));X.fillStyle=G;X.beginPath();X.arc(x,y,r*1.8,0,7);X.fill()}
   X.fillStyle=rgb([70,20,48],.26-.1*fl);X.beginPath();X.ellipse(x+3+li*5-tilt*7,y+4+li*11+Math.abs(tilt)*2.5,r*(1+li*.05+Math.abs(tilt)*.06),r*(.98+li*.05),0,0,7);X.fill();
   // body; a polished stone (springy) has a tighter, brighter highlight
   const hx=x-r*.32+lx*r*.5+tilt*r*.38,hy=y-r*.36+ly*r*.5,G=X.createRadialGradient(hx,hy,r*.05,x,y,r*1.05),sh=Math.min(1,sp);G.addColorStop(0,rgb(mix(c,[255,250,245],.34+.28*gl+.25*sh)));G.addColorStop(.3-.15*sh,rgb(mix(c,[255,250,245],.12*gl+.05*sh)));G.addColorStop(1,rgb(mix(c,[60,16,46],.26)));X.fillStyle=G;X.beginPath();X.arc(x,y,r,0,7);X.fill();
+  // charge: a few points of light that come and go on the rim, like static (it used to tremble, which read as fear)
+  if(ch>.2){const n=1+Math.floor(ch*3);for(let k=0;k<n;k++){const w=Math.floor(T/24+k*.37+i*.13),a=hsh(id*7+k,w)*6.283,f=Math.max(0,Math.sin((T/24+k*.37+i*.13-w)*3.1416));X.fillStyle=rgb([238,236,255],.7*Math.min(1,ch)*f);X.beginPath();X.arc(x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8,1+1.3*ch*f,0,7);X.fill()}}
   if(mo>.12||op>.08||cr>.3){X.save();X.beginPath();X.arc(x,y,r,0,7);X.clip();
    // moss: a velvet that creeps in from the shaded side, with a fine stipple
    if(mo>.12){const M=Math.min(1,mo),G2=X.createRadialGradient(hx,hy,r*(1.05-.4*M),hx,hy,r*1.7);G2.addColorStop(0,rgb([120,146,92],0));G2.addColorStop(1,rgb([104,134,82],.5*M));X.fillStyle=G2;X.fillRect(x-r,y-r,r*2,r*2);X.fillStyle=rgb([88,116,66],.5*M);const Nd=Math.round(r*1.4*M);for(let k=0;k<Nd;k++){const a=.4+hsh(id,k)*2.6,l=r*(1-hsh(id,k+50)*.3*M);X.fillRect(x+Math.cos(a)*l-.6,y+Math.sin(a)*l-.6,1.2,1.2)}}
