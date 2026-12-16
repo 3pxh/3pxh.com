@@ -1,2 +1,8 @@
 [build]
   publish = "."
+
+# The tray became the Free Play Experiment (2026-12-16).
+[[redirects]]
+  from = "/tray/*"
+  to = "/freeplay/"
+  status = 301
