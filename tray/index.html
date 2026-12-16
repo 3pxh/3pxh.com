@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head><script>window.TRAY_API="https://remote.3pxh.com/tray";window.TRAY_BUILD="a66bf32";window.TRAY_WASM="world-a66bf32.wasm"</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tray</title>
+<style>
+:root{--rim:#e3a6a8;--ink:#4a1f3d;--paper:#fbeae6;--hot:#d9452f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--rim);color:var(--ink);font:17px/1.45 "Avenir Next","Gill Sans",Optima,sans-serif;overflow:hidden}
+[hidden]{display:none!important}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:none}
+#bar{position:fixed;right:14px;top:10px;display:flex;gap:6px;opacity:.55;transition:opacity .3s}#bar:hover,#bar:focus-within{opacity:1}
+button{font:inherit;color:inherit;background:transparent;border:1.5px solid currentColor;border-radius:99px;padding:5px 14px;cursor:pointer}
+#bar button{font-size:14px;padding:3px 11px}button:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.go{background:var(--ink);color:var(--paper);border-color:var(--ink);padding:10px 26px;font-size:19px}button[aria-pressed=true]{background:color-mix(in srgb,currentColor 24%,transparent)}
+#note{position:fixed;left:16px;top:12px;font-size:14px;opacity:0;transition:opacity .5s;pointer-events:none}#note.on{opacity:1}
+.sheet{position:fixed;inset:0;overflow:auto;background:color-mix(in srgb,var(--rim) 88%,transparent);display:grid;place-items:center;padding:24px}.sheet[hidden]{display:none}
+.card{max-width:620px;width:100%}.card h1{font-size:54px;line-height:1;margin:0 0 14px;font-weight:600;letter-spacing:-.02em}.card p{margin:0 0 16px;max-width:52ch}
+label.row{display:flex;gap:10px;align-items:center;margin:0 0 22px;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+fieldset{border:0;padding:0;margin:0 0 24px}legend{padding:0;margin-bottom:8px;font-weight:600}.opts{display:flex;flex-wrap:wrap;gap:6px}.ev{display:grid;grid-template-columns:170px 1fr;gap:14px;align-items:center;margin-bottom:14px}.ev img{width:170px;border-radius:6px;display:block}.ev p{margin:0 0 6px}
+.opts label{position:relative}.opts input{position:absolute;opacity:0}.opts span{display:block;border:1.5px solid var(--ink);border-radius:99px;padding:4px 13px;font-size:15px;cursor:pointer}.opts input:checked+span{background:var(--ink);color:var(--paper)}.opts input:focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
+input[type=text]{font:inherit;color:inherit;background:var(--paper);border:0;border-radius:8px;padding:6px 10px;margin-top:8px;width:16em}.small{font-size:14px;opacity:.85}.small a{color:inherit}textarea{width:100%;font:inherit;color:inherit;background:var(--paper);border:0;border-radius:8px;padding:10px;min-height:74px}.err{color:#8d1d0d;font-weight:600}
+@media(max-width:560px){.ev{grid-template-columns:1fr}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="A tray of stones. Arrow keys move a hand, space picks up and puts down."></canvas>
+<div id="bar" hidden><button id="bMark" title="Mark this moment (M)">Mark</button><button id="bMic" aria-pressed="false">Mic</button><button id="bSnd" aria-pressed="true">Sound</button><button id="bEnd">Finish</button></div>
+<div id="note" role="status"></div>
+<div class="sheet" id="start"><div class="card"><h1>Tray</h1><p>Some stones on a tray. This is a study in interactive environments: places that answer the way you play. There are no goals, nothing to solve and no way to do it wrong. Play however you like, for as long as you like, and see what the tray does.</p><p id="privacy" class="small">What you do is kept on this computer, so it can be watched again.</p><label class="row"><input type="checkbox" id="mic"><span id="micLabel">Record my voice, so it can be transcribed here afterwards</span></label><fieldset id="who"><legend>Who is playing?</legend><div class="opts" id="whoOpts"></div><input type="text" id="whoNew" maxlength="24" placeholder="Their name (optional)" aria-label="The new player's name" hidden></fieldset><button class="go" id="go" disabled>Loading</button><p id="serr" class="err" role="alert"></p></div></div>
+<div class="sheet" id="end" style="background:var(--rim)" hidden><div class="card"><h1>Thank you</h1><p>A few questions, all optional. Answer from memory.</p><form id="q"></form></div></div>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),C=$("c"),X=C.getContext("2d"),Q=new URLSearchParams(location.search);
+let W,mem,id=null,tick=0,run=false,t0=0,acc=0,last=0,log=[],view=null,over=false,shots=[],sent=Promise.resolve(),lost=0,saving=false;
+const NL=16,HD=30,SF=24,GW=120,GH=72;
+const PLAIN=["Stones began to bounce, crack or blow about","Stones began to stick to each other","Stones began to react to your hand","Stones of one kind began to draw together","Water gathered in an enclosed space","A row of stones began to act as one","The ground began to sink under groups","Lines in the ground began to steer stones","Some stones copied an arrangement","The edge of the tray gave way","It got dark","The tray answered tapping","Stones became charged","A stone on the far side began to mirror yours","The others turned towards one stone","Stones began to respond to your voice"];
+const now=()=>performance.now()-t0,put=o=>log.push(JSON.stringify(o));
+// Online (3pxh.com/tray) the page sets TRAY_API, TRAY_BUILD and TRAY_WASM before this script, and what is played
+// goes to the study's server with this device's random token; on this computer it goes to the local server.
+const API=window.TRAY_API||"",ONLINE=!!API,BUILD=window.TRAY_BUILD||"";let DEV="";
+if(ONLINE){try{DEV=localStorage.getItem("tray-device")||"";if(!DEV){DEV=crypto.randomUUID();localStorage.setItem("tray-device",DEV)}}catch{DEV=crypto.randomUUID()}}
+const dq=u=>ONLINE?API+u+(u.includes("?")?"&":"?")+"d="+DEV:u,mine=s=>`${API}/replay${s?"?s="+s:""}#d=${DEV}`;
+const post=(p,b)=>fetch(dq("/api/"+p),ONLINE?{method:"POST",headers:{"Content-Type":"text/plain"},body:b}:{method:"POST",headers:{"X-Tray":"1"},body:b}).then(r=>{if(!r.ok)throw 0;return r});
+if(ONLINE){$("privacy").innerHTML=`What you do here is saved with an anonymous code for this device, so you can <a href="${mine()}" target="_blank" rel="noopener">watch it again</a> and so the study can learn how people play. Your replays may one day be shown to others. Nothing else about you is kept.`;$("micLabel").textContent="Record my voice too. It is kept privately for the study, and is never made public."}
+let toastT;function toast(s,ms=1800){const n=$("note");n.textContent=s;n.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>n.classList.remove("on"),ms)}
+// Keep unsent lines until the server has them.
+let held="",busy=null;function flush(){if(busy)return busy.then(()=>log.length||held?flush():0);held+=log.length?log.join("\n")+"\n":"";log=[];if(!held||!id)return Promise.resolve();const b=held;busy=post(id+"/log",b).then(()=>{held=held.slice(b.length);if(lost)toast("Saving again");lost=0},()=>{if(++lost===2)toast("Not saving: is the tray server still running?",9000)}).finally(()=>{busy=null});return busy}
+
+// ---- pointer: at most one move per pointer per tick, so a session replays exactly
+let evq=[],moves=new Map(),pid=0,ids=new Map(),kb=null;
+const toW=(x,y)=>[Math.round(((x-view.ox)/view.z)*10)/10,Math.round(((y-view.oy)/view.z)*10)/10];
+let hand0=null;function feed(i,ph,p){p=[Math.round(p[0]*10)/10,Math.round(p[1]*10)/10];if(ph===4)hand0=null;else if(ph<3)hand0=p;if(ph===0||ph===2){moves.set(i,[i,ph,p]);return}if(moves.has(i)){evq.push(moves.get(i));moves.delete(i)}evq.push([i,ph,p])}
+C.addEventListener("pointerdown",e=>{if(!run||e.button)return;e.preventDefault();C.focus({preventScroll:true});C.setPointerCapture(e.pointerId);const i=++pid;ids.set(e.pointerId,i);feed(i,1,toW(e.clientX,e.clientY))});
+C.addEventListener("pointermove",e=>{if(!run)return;const i=ids.get(e.pointerId);feed(i||0,i?2:0,toW(e.clientX,e.clientY))});
+const up=e=>{const i=ids.get(e.pointerId);if(i&&run)feed(i,3,toW(e.clientX,e.clientY));ids.delete(e.pointerId)};C.addEventListener("pointerup",up);C.addEventListener("pointercancel",up);C.addEventListener("pointerleave",()=>{if(run&&!ids.size)feed(0,4,[0,0])});
+const keys=new Set();addEventListener("keydown",e=>{if(!run||e.target.closest("button,input,textarea"))return;if(e.key==="m"||e.key==="M"){mark();return}if(e.key.startsWith("Arrow")){keys.add(e.key);kb=kb||{x:900,y:540,d:0};e.preventDefault()}if(e.key===" "&&kb&&!e.repeat){e.preventDefault();if(kb.d){feed(kb.d,3,[kb.x,kb.y]);kb.d=0}else{kb.d=++pid;feed(kb.d,1,[kb.x,kb.y])}}});addEventListener("keyup",e=>keys.delete(e.key));
+function keyStep(){if(!kb||!keys.size)return;const v=keys.size>1?4.5:6;kb.x+=(keys.has("ArrowRight")-keys.has("ArrowLeft"))*v;kb.y+=(keys.has("ArrowDown")-keys.has("ArrowUp"))*v;kb.x=Math.round(Math.max(0,Math.min(1800,kb.x))*10)/10;kb.y=Math.round(Math.max(0,Math.min(1080,kb.y))*10)/10;feed(kb.d||0,kb.d?2:0,[kb.x,kb.y])}
+let an=null,abuf=null,lvl=0;function hear(){if(!an||tick%6)return;an.getFloatTimeDomainData(abuf);let e=0;for(const v of abuf)e+=v*v;const db=10*Math.log10(e/abuf.length+1e-12),l=Math.max(0,Math.min(9,Math.floor((db+55)/3.5)));if(l!==lvl){lvl=l;W.pointer(0,7,l,0);put(["i",tick,0,7,l*10,0])}}
+function step(){keyStep();hear();for(const m of moves.values())evq.push(m);moves.clear();for(const[i,ph,p]of evq){W.pointer(i,ph,p[0],p[1]);put(["i",tick,i,ph,Math.round(p[0]*10),Math.round(p[1]*10)])}evq.length=0;const n=W.tick();tick++;if(n){const a=new Float32Array(mem.buffer,W.events(),n*6);for(let k=0;k<n;k++)onEv(a[k*6],a[k*6+1],a[k*6+2],a[k*6+3],a[k*6+4],a[k*6+5])}}
+// ---- sound: one palette. Stones knock at a pitch set by their size; sand, water and leaves are
+// filtered noise; the tray's own voice is a few soft bells in the same pentatonic scale. No buzzers.
+let A=null,out,wet,sound=!Q.has("mute"),voices=0,NB=null;function audio(){try{A=new AudioContext();out=A.createGain();out.gain.value=sound?.5:0;const c=A.createDynamicsCompressor();out.connect(c);c.connect(A.destination);
+ // a small room: a short decaying noise impulse
+ const L=A.sampleRate*1.6|0,ir=A.createBuffer(2,L,A.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let k=0;k<L;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/L,3)}const cv=A.createConvolver();cv.buffer=ir;wet=A.createGain();wet.gain.value=.22;wet.connect(cv);cv.connect(out);
+ NB=A.createBuffer(1,A.sampleRate,A.sampleRate);const d=NB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1}catch{A=null}}
+let late=0,brNow=0,bperNow=300;
+// play on the next eighth of the tray's breath
+function onBeat(fn){const ph=brNow*8,d=(Math.ceil(ph+.001)-ph)/8*bperNow/60;late=Math.min(.7,d);try{fn()}finally{late=0}}
+function tone(f,v,d,type="sine",f2=0,att=.004,rv=.5){if(!A||!sound||voices>16||v<.003)return;const o=A.createOscillator(),g=A.createGain(),t=A.currentTime+late;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+att);g.gain.exponentialRampToValueAtTime(.0005,t+att+d);o.connect(g);g.connect(out);if(rv){const s=A.createGain();s.gain.value=rv;g.connect(s);s.connect(wet)}voices++;o.onended=()=>voices--;o.start(t);o.stop(t+att+d+.02)}
+function noise(f,q,v,d,att=.005,type="bandpass",rv=.4){if(!A||!sound||!NB||voices>16||v<.003)return;const n=A.createBufferSource(),fl=A.createBiquadFilter(),g=A.createGain(),t=A.currentTime+late;n.buffer=NB;n.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+att);g.gain.exponentialRampToValueAtTime(.0005,t+att+d);n.connect(fl);fl.connect(g);g.connect(out);if(rv){const s=A.createGain();s.gain.value=rv;g.connect(s);s.connect(wet)}voices++;n.onended=()=>voices--;n.start(t,Math.random()*.5);n.stop(t+att+d+.02)}
+const scale=[0,2,4,7,9,12,14,16,19,21,24],pitch=r=>196*2**(scale[Math.max(0,Math.min(10,Math.round((34-r)/2.3)))]/12);const radius=new Map();
+const bell=(f,v,d=1.6)=>{tone(f,v,d,"sine",0,.006,.9);tone(f*2.01,v*.25,d*.5,"sine",0,.004,.9)};
+function knock(i,v,soft){const r=radius.get(i)||20,f=pitch(r);tone(f,Math.min(.2,v*.02)*(soft?.5:1),.14+r*.006,"sine",0,.003,.25);tone(f*2.76,Math.min(.05,v*.006),.05,"sine",0,.002,.15);noise(f*6,1.2,Math.min(.03,v*.003),.03,.002)}
+const PET=[[176,120,168],[236,150,128],[246,236,214]];
+let words=0;function onEv(e,a,b,v,x,y){const f=v|0;if(e===7||e===17)v=f&1;switch(e){
+  case 1:knock(a,v);knock(b,v*.7);break;
+  case 2:tone(pitch(radius.get(a)||20)*2,.04*v,.35,"sine",0,.004,.5);break; // pluck
+  case 3:noise(1300,1.4,.06,.14);knock(a,5);break; // split: a dry crunch
+  case 4:tone(110,.06,.8,"sine",0,.05,.6);break; // two become one
+  case 6:noise(500,.8,.035*Math.min(1,v),.5,.08,"lowpass",.7);tone(a?150:180,.02*v,.6,"sine",0,.05,.8);break; // a wave goes out
+  case 7:case 17:tone(98,.045,2.4,"sine",0,.35,1);tone(147,.03,2.8,"sine",0,.5,1);put({k:"law",t:tick,law:a,st:b,w:0,b:0,back:e===17});if(e===7&&b===1){pend={odd:(f&2)>0,law:a,st:b,w:0,b:0,t:tick,at:tick+90}}break;
+  case 9:onBeat(()=>bell(587,.03));break; // something hatched
+  case 10:noise(900,1,.04,.18,.004);break; // splash
+  case 11:noise(3200,1,.008,.03,.002,"highpass",0);break; // static, barely
+  case 12:tone(pitch(radius.get(a)||20)*1.5,.035*v,.12,"sine",0,.003,.3);break; // hop
+  case 14:onBeat(()=>bell(262,.035,2));break; // found
+  case 15:tone(62,.1,1.6,"sine",0,.2,.6);break; // the edge gives
+  case 18:{const p=pitch(Math.min(40,v));noise(1100,1.2,.07,.2);tone(p*.5,.1,.5,"sine",0,.003,.4);onBeat(()=>bell(p*3,.025));break} // broke open
+  case 19:onBeat(()=>bell(392,.025,1.2));break; // a seed grew a stone
+  case 20:{const p=pitch(v||20),st=[0,2,4,7,9][(b|0)%5];bell(p*.5*2**(st/12),.045,1.1);break} // a note answering your speech
+  case 21:onBeat(()=>tone(392,.025,1,"sine",294,.05,.9));break; // lulled
+  case 22:noise(2600,2,.012,.025,.001,"bandpass",.2);break; // a crack works in
+  case 24:if(b){drops.push({k:a,x,y,t:tick});if(a===0||a===1)for(let q=0;q<(a?3:1);q++)setTimeout(()=>tone(1150,.02,.07,"sine",620,.002,.6),(26+q*24)*1000/60)}put({k:"show",t:tick,what:a,shown:b});break;
+  case 25:noise(2400+b*600,.7,.03*Math.min(1,v+.2),.18+.25*v,.03,"bandpass",.5);break; // leaves brushed
+  case 26:onBeat(()=>bell([330,392,440][a%3|0]*1.5,.02,2));break; // a flower opens
+  case 27:tone(196,.035,.5,"sine",0,.01,.6);break; // a seed takes root
+  case 28:noise(1400,.6,.025,.25,.02,"lowpass",.5);break; // seeds let go
+  case 29:break; // rain begins or ends: heard through rainSound
+  case 30:{const p=pitch(v||20),i=b|0,st=[0,2,4,7,9,12,14,16,19,21][i%10];bell(p*2**((st+12*Math.floor(i/10))/12)*.75,.04,1.4);break} // a stone's note
+  case 31:bell(1320,.006,1.2);break; // the tray has noticed something
+  case 32:if(b===3){noise(650,.7,.012,.9,.3,"lowpass",.6);put({k:"sign",key:W.facet_key(a|0),i:a|0,t:tick,x:Math.round(x),y:Math.round(y)});signs.push({key:W.facet_key(a|0),t:tick,at:tick+90,x,y,fr:[]})}else if(b===4)put({k:"seen",key:W.facet_key(a|0),i:a|0,t:tick});else if(b>0){onBeat(()=>{bell(523,.03,2.4);setTimeout(()=>bell(784,.022,2.4),180)});put({k:"unfold",key:W.facet_key(a|0),i:a|0,t:tick})}else if(b<0)put({k:"lapse",key:W.facet_key(a|0),i:a|0,t:tick});else put({k:"shadow",key:W.facet_key(a|0),i:a|0,t:tick});break; // a sign shows (quietly: its cue is the announcement), something unfolds, a sign lapses unread, or, absent this session, something would have unfolded
+}}
+let pend=null,drops=[],signs=[],signShots=[],rockAt=new Map();
+// ---- drawing. The stones are the thing; what has happened to them shows in their material
+// (a hairline crack, a velvet of moss, a cut face, a polish), never as marks drawn around them.
+const g=document.createElement("canvas");const GS=4;g.width=GW*GS;g.height=GH*GS;const gx=g.getContext("2d"),gi=gx.createImageData(GW*GS,GH*GS);let gAt=-9;
+function size(){const d=Math.min(2,devicePixelRatio||1);C.width=innerWidth*d;C.height=innerHeight*d}addEventListener("resize",size);size();
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],rgb=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`,KC=[[92,40,82],[222,70,50],[252,246,240]];
+function rr(x,y,w,h,r){X.beginPath();X.roundRect(x,y,w,h,r)}
+// a small hash so each stone keeps its own crack and moss
+const hsh=(i,k)=>{let v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
+// the ground: height, water and raked furrows, three texels a cell, redrawn every few frames
+function ground(B,T,dark){const W3=GW*GS,H3=GH*GS,D=gi.data,M=new Float32Array(GW*GH),Tm=new Float32Array(GW*GH),WT=new Float32Array(GW*GH);
+ for(let k=0;k<GW*GH;k++){M[k]=B[k*4+2]/255;WT[k]=B[k*4+1]/255}
+ // soften the cell grid: [1 2 1] blurs, so furrows and damp ground have round edges
+ const blur=(A,n)=>{for(let pass=0;pass<n;pass++){for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i;Tm[k]=(A[k]*2+A[j*GW+Math.max(0,i-1)]+A[j*GW+Math.min(GW-1,i+1)])/4}for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i;A[k]=(Tm[k]*2+Tm[Math.max(0,j-1)*GW+i]+Tm[Math.min(GH-1,j+1)*GW+i])/4}}};blur(M,2);blur(WT,4);
+ const at=(A,fx,fy)=>{const i0=Math.max(0,Math.min(GW-1,Math.floor(fx))),j0=Math.max(0,Math.min(GH-1,Math.floor(fy))),i1=Math.min(GW-1,i0+1),j1=Math.min(GH-1,j0+1),tx=Math.max(0,Math.min(1,fx-i0)),ty=Math.max(0,Math.min(1,fy-j0));return(A[j0*GW+i0]*(1-tx)+A[j0*GW+i1]*tx)*(1-ty)+(A[j1*GW+i0]*(1-tx)+A[j1*GW+i1]*tx)*ty};
+ const HB=new Float32Array(GW*GH);for(let k=0;k<GW*GH;k++)HB[k]=(B[k*4]-128)/128;blur(HB,2);
+ for(let py=0;py<H3;py++){const fy=(py+.5)/GS-.5;for(let px=0;px<W3;px++){const fx=(px+.5)/GS-.5,e=.5;
+   // a furrow is a shallow channel: lit on its far side, shaded on its near side (light from the upper left)
+   const g0=at(M,fx,fy),gl=at(M,fx-e,fy-e),gr=at(M,fx+e,fy+e),h0=at(HB,fx,fy),hl=at(HB,fx-e,fy-e),hr=at(HB,fx+e,fy+e),w=at(WT,fx,fy);
+   let sh=(gr-gl)*-22+(hl-hr)*-30+h0*6+Math.sin(Math.min(1.2,g0)*20)*Math.min(1,g0*4)*16-Math.min(1,g0)*4;
+   const q=(py*W3+px)*4;let r,gg,bb,al;if(sh>0){r=255;gg=238;bb=230;al=Math.min(.35,sh/90)}else{r=118;gg=46;bb=80;al=Math.min(.28,-sh/90)}
+   const v0=Math.max(0,Math.min(1,(w-.05)/.5)),v=v0*v0*(3-2*v0)*.42;if(v>0){const sm=Math.sin(T*.03+px*.25+Math.sin(py*.2+T*.017)*2)*8,ao=v+al*(1-v);r=((98+sm)*v+r*al*(1-v))/ao;gg=((128+sm)*v+gg*al*(1-v))/ao;bb=((156+sm)*v+bb*al*(1-v))/ao;al=ao}
+   D[q]=r;D[q+1]=gg;D[q+2]=bb;D[q+3]=al*255}}
+ gx.putImageData(gi,0,0)}
+let barC="";
+// rain: one filtered noise bed, its level following the rain
+let rainG=null;function rainSound(r){if(!A||!NB)return;if(!rainG){const n=A.createBufferSource(),f=A.createBiquadFilter(),f2=A.createBiquadFilter();n.buffer=NB;n.loop=true;f.type="bandpass";f.frequency.value=2400;f.Q.value=.5;f2.type="lowpass";f2.frequency.value=5200;rainG=A.createGain();rainG.gain.value=0;n.connect(f);f.connect(f2);f2.connect(rainG);rainG.connect(out);rainG.connect(wet);n.start()}rainG.gain.setTargetAtTime(sound?r*.09:0,A.currentTime,.4)}
+function draw(){const p=W.draw()>>2,F=new Float32Array(mem.buffer),H=F.subarray(p,p+HD),n=H[0],nb=H[1],nm=H[2],nr=H[3],[x0,y0,x1,y1]=H.subarray(4,8),dark=H[8],T=H[10],br=H[24],np=H[27]|0,rain=H[28],nth=H[29]|0;brNow=br;rainSound(rain);bperNow=H[26]||300;
+ const d=C.width/innerWidth,m=innerWidth<700?14:46,z=Math.min((innerWidth-2*m)/(x1-x0),(innerHeight-2*m)/(y1-y0)),ox=innerWidth/2-(x0+x1)/2*z,oy=innerHeight/2-(y0+y1)/2*z;view={z,ox,oy};
+ X.setTransform(d,0,0,d,0,0);const rim=mix([227,166,168],[66,38,62],dark);X.fillStyle=rgb(rim);X.fillRect(0,0,innerWidth,innerHeight);X.setTransform(d*z,0,0,d*z,d*ox,d*oy);
+ // edges bulge where they are being leaned on
+ const L=H.subarray(11,15),bu=k=>L[k]*16;X.beginPath();X.moveTo(x0+18,y0);X.quadraticCurveTo((x0+x1)/2,y0-bu(1),x1-18,y0);X.quadraticCurveTo(x1,y0,x1,y0+18);X.quadraticCurveTo(x1+bu(2),(y0+y1)/2,x1,y1-18);X.quadraticCurveTo(x1,y1,x1-18,y1);X.quadraticCurveTo((x0+x1)/2,y1+bu(3),x0+18,y1);X.quadraticCurveTo(x0,y1,x0,y1-18);X.quadraticCurveTo(x0-bu(0),(y0+y1)/2,x0,y0+18);X.quadraticCurveTo(x0,y0,x0+18,y0);
+ const base=mix([247,192,192],[104,62,96],dark);X.save();X.shadowColor=rgb([90,30,60],.3);X.shadowBlur=16*d;X.shadowOffsetY=4*d;X.fillStyle=rgb(base);X.fill();X.restore();X.save();X.clip();
+ if(tick-gAt>=4||tick<gAt){ground(new Uint8Array(mem.buffer,W.ground_bytes(),GW*GH*4),T,dark);gAt=tick}X.imageSmoothingEnabled=true;X.imageSmoothingQuality="high";X.drawImage(g,0,0,1800,1080);if(rain>.01){X.fillStyle=rgb([96,104,140],.2*rain);X.fillRect(x0,y0,x1-x0,y1-y0)}
+ let o=p+HD+NL*4;const S=o;o+=n*SF;
+ // moss between stones that have grown together: a soft bridge, not a line
+ X.lineCap="round";for(let k=0;k<nb;k++,o+=5){const s=F[o+4];X.strokeStyle=rgb([112,138,84],.08+.2*s);X.lineWidth=6+8*s;X.beginPath();X.moveTo(F[o],F[o+1]);X.lineTo(F[o+2],F[o+3]);X.stroke()}
+ const ord=[...Array(n).keys()].sort((a,b)=>F[S+a*SF+15]-F[S+b*SF+15]);radius.clear();const MO=o,RO=o+nm*5,PO=RO+nr*4;
+ // waves: a lit crest with its shadow just inside
+ for(let k=0;k<nr;k++){const q=RO+k*4,am=F[q+3],sm=am<.25,r=F[q+2]*(sm?1.1:5),L=sm?36:130,a=Math.min(1,am*(sm?3.2:1))*Math.max(0,1-F[q+2]/L);if(r<2||a<=0)continue;X.lineWidth=3;X.strokeStyle=rgb([255,246,240],a*.45);X.beginPath();X.arc(F[q],F[q+1],r,0,7);X.stroke();X.lineWidth=2.5;X.strokeStyle=rgb([110,40,70],a*.16);X.beginPath();X.arc(F[q],F[q+1],Math.max(1,r-4),0,7);X.stroke()}
+ // threads of light between stones a facet has tied together; brighter at night
+ if(nth){const TO=PO+np*8;X.lineCap="round";for(let k=0;k<nth;k++){const q=TO+k*5;if(!F[q+4])continue;const al=.1+.5*dark;X.strokeStyle=rgb([255,236,190],al*.25);X.lineWidth=6;X.beginPath();X.moveTo(F[q],F[q+1]);X.lineTo(F[q+2],F[q+3]);X.stroke();X.strokeStyle=rgb([255,244,214],al);X.lineWidth=1.2;X.stroke()}}
+ // plants, from above: a tuft of blades whose tips sway, a flower at the centre
+ for(let k=0;k<np;k++){const q=PO+k*8,x=F[q],y=F[q+1],kd=F[q+2]|0,gr=F[q+3],bl=F[q+4],bx=F[q+5],by=F[q+6],id=F[q+7],N=4+Math.round(gr*6),Lg=5+20*gr;
+  X.fillStyle=rgb([70,30,50],.06);X.beginPath();X.ellipse(x+2,y+3,Lg*.45,Lg*.4,0,0,7);X.fill();
+  for(let b=0;b<N;b++){const a=hsh(id,b)*6.2832,l=Lg*(.6+.5*hsh(id,b+9)),tx=x+Math.cos(a)*l+bx*(.5+.5*hsh(id,b+3)),ty=y+Math.sin(a)*l+by*(.5+.5*hsh(id,b+3)),c=mix([96,128,78],[150,170,110],hsh(id,b+5)*.6+.2*gr);
+   X.strokeStyle=rgb(mix(c,[40,30,50],dark*.35),.9);X.lineWidth=1.2+1.6*gr;X.beginPath();X.moveTo(x,y);X.quadraticCurveTo(x+Math.cos(a+.4)*l*.5+bx*.2,y+Math.sin(a+.4)*l*.5+by*.2,tx,ty);X.stroke()}
+  if(gr>.8){const fx=x+bx*.7,fy=y+by*.7,pc=mix(PET[kd%3],[60,30,60],dark*.25),rp=2+6*bl;for(let k2=0;k2<5;k2++){const a=k2/5*6.2832+id;X.fillStyle=rgb(pc,.92);X.beginPath();X.ellipse(fx+Math.cos(a)*rp*.8,fy+Math.sin(a)*rp*.8,rp*.75,rp*.42,a,0,7);X.fill()}X.fillStyle=rgb([236,196,96]);X.beginPath();X.arc(fx,fy,1.4+1.2*bl,0,7);X.fill()}}
+ for(const i of ord){const q=S+i*SF,id=F[q],sl=F[q+11],r=F[q+3]*(sl>.5?1+Math.sin(br*6.2832-i*.12)*.025*sl:1),sp=F[q+7],mo=F[q+8],ch=F[q+9],wa=F[q+10],tr=F[q+12],cr=F[q+13],fl=F[q+14],li=F[q+15],gl=F[q+16],lx=F[q+18],ly=F[q+19],op=F[q+22],ro=F[q+23];radius.set(id,r);let x=F[q+1],y=F[q+2];
+  // rocking by itself (an unread sign): it tilts side to side about once a second and a half, with a soft hollow knock at one end of the swing
+  let tilt=0;if(ro>.02){const ph=T*.0654+id*.7;tilt=Math.sin(ph)*ro;x+=tilt*7;y-=Math.abs(tilt)*2.5;const side=Math.cos(ph)>0,was=rockAt.get(id);if(was===true&&!side&&ro>.15)knock(id,1.2*ro,true);rockAt.set(id,side)}else rockAt.delete(id);if(ch>.2){x+=Math.sin(T*1.9+i)*ch*1.1;y+=Math.cos(T*2.3+i*2)*ch*1.1}y-=li*5-Math.sin(T*.05+i)*fl*2;
+  const t=F[q+4]+F[q+5]+F[q+6];let c=[178,158,160];if(t>0){let v=[0,0,0];for(let k=0;k<3;k++)for(let j=0;j<3;j++)v[j]+=F[q+4+k]/t*KC[k][j];c=mix(c,v,Math.min(1,t))}c=mix(c,base,sl*.22);if(ch>.2)c=mix(c,[214,210,250],.14*Math.min(1,ch));c=mix(c,[40,18,44],dark*.2);
+  if(dark>.3&&tr>.2||wa>.3){const a=Math.max((wa-.3)*.25,dark*tr*.22),G=X.createRadialGradient(x,y,r*.9,x,y,r*1.8);G.addColorStop(0,rgb([255,214,150],a));G.addColorStop(1,rgb([255,214,150],0));X.fillStyle=G;X.beginPath();X.arc(x,y,r*1.8,0,7);X.fill()}
+  X.fillStyle=rgb([70,20,48],.26-.1*fl);X.beginPath();X.ellipse(x+3+li*5-tilt*7,y+4+li*11+Math.abs(tilt)*2.5,r*(1+li*.05+Math.abs(tilt)*.06),r*(.98+li*.05),0,0,7);X.fill();
+  // body; a polished stone (springy) has a tighter, brighter highlight
+  const hx=x-r*.32+lx*r*.5+tilt*r*.38,hy=y-r*.36+ly*r*.5,G=X.createRadialGradient(hx,hy,r*.05,x,y,r*1.05),sh=Math.min(1,sp);G.addColorStop(0,rgb(mix(c,[255,250,245],.34+.28*gl+.25*sh)));G.addColorStop(.3-.15*sh,rgb(mix(c,[255,250,245],.12*gl+.05*sh)));G.addColorStop(1,rgb(mix(c,[60,16,46],.26)));X.fillStyle=G;X.beginPath();X.arc(x,y,r,0,7);X.fill();
+  if(mo>.12||op>.08||cr>.3){X.save();X.beginPath();X.arc(x,y,r,0,7);X.clip();
+   // moss: a velvet that creeps in from the shaded side, with a fine stipple
+   if(mo>.12){const M=Math.min(1,mo),G2=X.createRadialGradient(hx,hy,r*(1.05-.4*M),hx,hy,r*1.7);G2.addColorStop(0,rgb([120,146,92],0));G2.addColorStop(1,rgb([104,134,82],.5*M));X.fillStyle=G2;X.fillRect(x-r,y-r,r*2,r*2);X.fillStyle=rgb([88,116,66],.5*M);const Nd=Math.round(r*1.4*M);for(let k=0;k<Nd;k++){const a=.4+hsh(id,k)*2.6,l=r*(1-hsh(id,k+50)*.3*M);X.fillRect(x+Math.cos(a)*l-.6,y+Math.sin(a)*l-.6,1.2,1.2)}}
+   // broken open: a cut face with agate bands in the stone's own colours
+   if(op>.08){const a=hsh(id,7)*6.2832,cx=x+Math.cos(a)*r*.1,cy=y+Math.sin(a)*r*.1,lum=(c[0]+c[1]+c[2])/765,tone=lum>.7?[150,120,130]:[255,240,232];
+    const blob=(rad,al,col)=>{X.fillStyle=rgb(col,al*op);X.beginPath();for(let k=0;k<=24;k++){const u=k/24*6.2832,w=rad*(1+(hsh(id,k%24+30)-.5)*.16);k?X.lineTo(cx+Math.cos(u)*w,cy+Math.sin(u)*w*.92):X.moveTo(cx+Math.cos(u)*w,cy+Math.sin(u)*w*.92)}X.fill()};
+    blob(r*.84,.22,mix(c,tone,.5));blob(r*.66,.28,mix(c,tone,.3));blob(r*.42,.32,mix(c,tone,.55));X.fillStyle=rgb([255,255,255],.5*op);for(let k=0;k<5;k++){const u=hsh(id,k+60)*6.2832,l=r*.35*hsh(id,k+70);X.fillRect(cx+Math.cos(u)*l-.5,cy+Math.sin(u)*l-.5,1,1)}}
+   // a crack: a hairline in a darker shade of the stone, lit along one side
+   if(cr>.3){const a0=hsh(id,1)*6.2832,e=Math.min(1,(cr-.25)/.7),pts=[];let px=x+Math.cos(a0)*r,py=y+Math.sin(a0)*r,a=a0+3.1416;pts.push([px,py]);const N=7;for(let k=1;k<=Math.ceil(N*e);k++){a+=(hsh(id,k+20)-.5)*.9;px+=Math.cos(a)*r*2/N;py+=Math.sin(a)*r*2/N;pts.push([px,py])}
+    for(const[ofs,col,al,w]of[[.7,[255,246,240],.25,.8],[0,mix(c,[30,8,24],.6),Math.min(.75,.3+cr*.5),.9]]){X.strokeStyle=rgb(col,al);X.lineWidth=w;X.beginPath();pts.forEach(([u,v],k)=>k?X.lineTo(u+ofs,v+ofs):X.moveTo(u+ofs,v+ofs));X.stroke()}}
+   X.restore()}}
+ // motes: water creatures, fireflies (and by day, moths), seeds, the bead that rakes
+ for(let k=0;k<nm;k++){const q=MO+k*5,x=F[q],y=F[q+1],c=F[q+2],ph=F[q+3],fo=1-F[q+4],a=T*.1+ph;
+  if(c===3){X.fillStyle=rgb([70,30,50],.18);X.beginPath();X.ellipse(x+1.5,y+2,4.6,3.2,ph,0,7);X.fill();X.fillStyle=rgb([168,122,84]);X.beginPath();X.ellipse(x,y,4.4,2.9,ph,0,7);X.fill();X.fillStyle=rgb([240,214,180],.7);X.beginPath();X.ellipse(x-1,y-.8,1.6,.9,ph,0,7);X.fill();continue}
+  if(c===4){X.fillStyle=rgb([70,30,50],.2);X.beginPath();X.arc(x+2,y+2.5,5,0,7);X.fill();const G=X.createRadialGradient(x-1.5,y-1.5,.5,x,y,5);G.addColorStop(0,"#fff");G.addColorStop(1,rgb([226,214,220]));X.fillStyle=G;X.beginPath();X.arc(x,y,5,0,7);X.fill();continue}
+  if(c===2&&dark<.3){const w=1.5+Math.abs(Math.sin(T*.7+ph))*2.2;X.fillStyle=rgb([70,30,50],.12*fo);X.beginPath();X.arc(x+3,y+5,2.5,0,7);X.fill();X.fillStyle=rgb([255,250,244],.8*fo);X.beginPath();X.ellipse(x-w*.7,y,w,w*.7,0,0,7);X.ellipse(x+w*.7,y,w,w*.7,0,0,7);X.fill();continue}
+  const col=c===0?[200,236,232]:[255,226,130],gl=fo*(c===0?.6:.95),G=X.createRadialGradient(x,y,0,x,y,15);G.addColorStop(0,rgb(col,gl));G.addColorStop(.25,rgb(col,.45*gl));G.addColorStop(1,rgb(col,0));X.fillStyle=G;X.beginPath();X.arc(x,y,15,0,7);X.fill();X.fillStyle=rgb([255,253,240],fo);X.beginPath();X.arc(x+Math.cos(a)*1.2,y+Math.sin(a)*1.2,3,0,7);X.fill()}
+ // drops the tray lets fall to show a wave or a tap: a shadow that gathers, then the splash is the wave itself
+ drops=drops.filter(dp=>tick-dp.t<26+(dp.k===1?48:0));for(const dp of drops){for(let q2=0;q2<(dp.k===1?3:1);q2++){const u=(tick-dp.t-q2*24)/26;if(u<0||u>1)continue;X.fillStyle=rgb([80,30,60],.25*u);X.beginPath();X.ellipse(dp.x+(1-u)*10,dp.y+(1-u)*14,2+3*u,1.5+2*u,0,0,7);X.fill();X.fillStyle=rgb([255,250,250],.85);X.beginPath();X.arc(dp.x+(1-u)*10-(1-u)*40,dp.y+(1-u)*14-(1-u)*60,2.2,0,7);X.fill()}}
+ if(dark>.15&&hand0){const[hx,hy]=hand0,LR=150*(1+.07*Math.sin(br*6.2832)),G=X.createRadialGradient(hx,hy,8,hx,hy,LR);G.addColorStop(0,rgb([255,224,170],.28*dark));G.addColorStop(1,rgb([255,224,170],0));X.globalCompositeOperation="screen";X.fillStyle=G;X.beginPath();X.arc(hx,hy,LR,0,7);X.fill();X.globalCompositeOperation="source-over"}
+ X.restore();const bc=dark>.45?"#f7dcd8":"";if(barC!==bc){barC=bc;$("bar").style.color=bc}if(kb){X.strokeStyle=rgb([217,69,47]);X.lineWidth=3;X.beginPath();X.arc(kb.x,kb.y,kb.d?14:10,0,7);X.stroke()}
+ return H}
+function thumb(o){const t=document.createElement("canvas");t.width=340;t.height=Math.round(340*innerHeight/innerWidth);t.getContext("2d").drawImage(C,0,0,t.width,t.height);try{shots.push({...o,img:t.toDataURL("image/jpeg",.7)})}catch{}}
+function frame(ts){if(over)return;requestAnimationFrame(frame);if(!W)return;if(run){acc+=Math.min(80,ts-last);while(acc>=1000/60){step();acc-=1000/60;if(tick%60===0)put({k:"s",t:tick,ms:Math.round(now())});if(tick%600===0){const p=W.draw()>>2;put({k:"h",t:tick,h:new Float32Array(mem.buffer)[p+19]})}if(tick%120===0)flush()}}last=ts;draw();
+ if(pend&&tick>=pend.at){thumb(pend);pend=null}clips()}
+// ?test=seconds&play=ring|throw|mix|few : a scripted hand (few: every stone once, then only six, so others are left); &force=i,j opens facets ten seconds before the end, to look at them, for checking the page itself
+// a short clip of each sign as it showed: 16 frames, 8 ticks apart, cropped round it (the whole tray for rain)
+function clips(){for(const g of signs)if(!g.done&&tick>=g.at){g.at=tick+8;const t=document.createElement("canvas"),d=C.width/innerWidth,v=view;if(g.x||g.y){const w=Math.min(460*v.z*d,C.width,C.height),cl=(a,m)=>Math.max(0,Math.min(m-w,a));t.width=t.height=180;t.getContext("2d").drawImage(C,cl(d*(v.z*g.x+v.ox)-w/2,C.width),cl(d*(v.z*g.y+v.oy)-w/2,C.height),w,w,0,0,180,180)}else{t.width=240;t.height=Math.round(240*innerHeight/innerWidth);t.getContext("2d").drawImage(C,0,0,t.width,t.height)}try{g.fr.push(t.toDataURL("image/jpeg",.6))}catch{}if(g.fr.length>=16){g.done=1;signShots.push({key:g.key,t:g.t,img:g.fr[0],fr:g.fr})}}}
+async function test(){await $("go").onclick();let k=0;const S=+Q.get("test")*60,kind=Q.get("play")||"mix",R=(()=>{let a=9;return()=>(a=a*16807%2147483647)/2147483647})();const pos=()=>{const p=W.draw()>>2,F=new Float32Array(mem.buffer),o=p+HD+NL*4;return[...Array(F[p])].map((_,i)=>[F[o+i*SF+1],F[o+i*SF+2]])};let drag=null,n=0;
+ for(let t=0;t<S;t++){if(!drag&&t%50===0){const P=pos(),i=kind==="few"?(n<16?n:n%6)%P.length:n%P.length;n++;let to;const m=kind==="mix"?["ring","throw","tap","rake","place"][(n/6|0)%5]:kind==="few"?"place":kind;if(m==="ring"){const a=n%9/9*6.283;to=[900+Math.cos(a)*66,540+Math.sin(a)*66]}else if(m==="tap"){feed(++pid,1,P[i]);feed(pid,3,P[i]);continue}else to=[360+R()*1080,240+R()*600];drag={a:m==="rake"?[360+R()*1080,240+R()*600]:P[i],b:to,k:0,m,id:++pid};feed(pid,1,drag.a)}else if(drag){drag.k++;const q=Math.min(1,drag.k/(drag.m==="throw"?9:32)),e=drag.m==="throw"?q:q*q*(3-2*q),p=[0,1].map(j=>Math.round((drag.a[j]+(drag.b[j]-drag.a[j])*e)*10)/10);if(q>=1){feed(drag.id,drag.m==="throw"?3:3,p);drag=null}else feed(drag.id,2,p)}if(Q.has("force")&&t===S-600)for(const f of Q.get("force").split(","))W.force_facet(+f);step();if(tick%60===0)put({k:"s",t:tick,ms:Math.round(tick/60*1000)});if(tick%600===0){const p=W.draw()>>2;put({k:"h",t:tick,h:new Float32Array(mem.buffer)[p+19]})}if(pend&&tick>=pend.at){draw();thumb(pend);pend=null}if(signs.some(g=>!g.done&&tick>=g.at)){draw();clips()}}
+ draw();await flush();if(Q.has("end"))$("bEnd").click();document.title="tested "+tick}
+// ---- voice, kept as separate numbered recordings with their start on the session clock
+let rec=null,part=0;async function micOn(){if(rec)return true;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch{toast("No microphone access. You can allow it in the address bar.",6000);return false}const n=part++,type=["audio/webm;codecs=opus","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));rec=new MediaRecorder(s,type?{mimeType:type}:{});if(A){try{an=A.createAnalyser();an.fftSize=1024;abuf=new Float32Array(1024);A.createMediaStreamSource(s).connect(an)}catch{an=null}}let chain=Promise.resolve();rec.ondataavailable=e=>{if(e.data.size)chain=chain.then(()=>post(id+"/audio?part="+n,e.data)).catch(()=>toast("Some of the voice recording was not saved",6000))};rec.onstart=()=>put({k:"mic",on:true,part:n,ms:Math.round(now()),t:tick,type:rec.mimeType});rec.done=new Promise(r=>rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());put({k:"mic",on:false,part:n,ms:Math.round(now())});chain.then(r)});rec.start(2000);$("bMic").setAttribute("aria-pressed","true");return true}
+async function micOff(){if(!rec)return;const r=rec;rec=null;an=null;if(lvl&&W&&run){lvl=0;W.pointer(0,7,0,0);put(["i",tick,0,7,0,0])}$("bMic").setAttribute("aria-pressed","false");r.stop();await r.done}
+function mark(){put({k:"mark",t:tick,ms:Math.round(now())});toast("Marked")}
+$("bMark").onclick=mark;$("bMic").onclick=async()=>{if(rec){await micOff();toast("Microphone off")}else if(await micOn())toast("Microphone on")};$("bSnd").onclick=e=>{sound=!sound;e.currentTarget.setAttribute("aria-pressed",sound)};
+// who is playing: each person's tray carries only what they opened themselves
+let who=localStorage.getItem("tray-player")||"";fetch(dq("/players")).then(r=>r.json()).catch(()=>[]).then(ps=>{const names=[...new Set(["",...ps.map(p=>p.name)])];if(!names.includes(who))who="";
+ $("whoOpts").innerHTML=names.map(n=>`<label><input type="radio" name="who" value="${n.replace(/"/g,"")}"${n===who?" checked":""}><span>${n||"Me"}</span></label>`).join("")+`<label><input type="radio" name="who" value="\u0001"><span>Someone new</span></label>`;
+ $("whoOpts").onchange=()=>{$("whoNew").hidden=document.querySelector("input[name=who]:checked").value!=="\u0001";if(!$("whoNew").hidden)$("whoNew").focus()}});
+const chosen=()=>{const v=(document.querySelector("input[name=who]:checked")||{}).value??"";if(v!=="\u0001")return v;const n=$("whoNew").value.replace(/[^A-Za-z0-9 -]/g,"").trim().slice(0,24);return n||"guest "+new Date().toISOString().slice(5,16).replace(/[-T:]/g,"")};
+$("go").onclick=async()=>{who=chosen();try{localStorage.setItem("tray-player",who)}catch{}$("go").disabled=true;$("serr").textContent="";const want=$("mic").checked;audio();try{if(!id)id=await(await post("new?p="+encodeURIComponent(who)+(ONLINE?"&b="+BUILD:""),"")).text();const s=Q.has("seed")?[+Q.get("seed"),0]:[...crypto.getRandomValues(new Uint32Array(2))];const gq=Q.get("genome"),gp=gq==="all"?100:gq!=null?Math.max(0,Math.min(100,+gq)):80;W.new_world_g(s[0],s[1],gp);tick=0;t0=performance.now();put({k:"start",v:3,genome:gp,seed:s,wall:Date.now(),w:innerWidth,h:innerHeight,dpr:devicePixelRatio,touch:navigator.maxTouchPoints});put({k:"player",p:who});if(!Q.has("fresh")){try{const pr=await(await fetch(dq("/profile?p="+encodeURIComponent(who)))).json();for(const k of pr.keys||[]){W.carry(k);put({k:"carry",key:k})}}catch{}}if(want)$("serr").textContent="Waiting for you to allow the microphone.";const heard=!want||await micOn();$("serr").textContent="";if(!heard){$("mic").checked=false;$("go").disabled=false;$("serr").textContent="The microphone is blocked. Press Start to play without it, or allow it and tick the box again.";return}$("start").hidden=true;$("bar").hidden=false;acc=0;last=performance.now();run=true;C.focus()}catch{$("serr").textContent="Could not start a recording. Is the tray server still running?";$("go").disabled=false}};
+document.addEventListener("visibilitychange",()=>{if(id)put({k:"vis",on:!document.hidden,t:tick,ms:Math.round(now())});flush()});addEventListener("pagehide",()=>{if(id&&(log.length||held))fetch(dq("/api/"+id+"/log"),{method:"POST",headers:ONLINE?{"Content-Type":"text/plain"}:{"X-Tray":"1"},keepalive:true,body:held+log.join("\n")+"\n"})});
+const radio=(n,o)=>`<div class="opts">${o.map((v,i)=>`<label><input type="radio" name="${n}" value="${i}"><span>${v}</span></label>`).join("")}</div>`,seven=(n,t,a,b)=>`<fieldset><legend>${t}</legend>${radio(n,[1,2,3,4,5,6,7].map(v=>v===1?"1 "+a:v===7?"7 "+b:v))}</fieldset>`;
+$("bEnd").onclick=async()=>{run=false;put({k:"end",t:tick,ms:Math.round(now())});await micOff();await flush();$("bar").hidden=true;document.body.style.color="";
+ const seen=new Set(),pick=[];for(const s of shots.slice().sort((a,b)=>(b.odd-a.odd)||((a.t*7919)%1009)-((b.t*7919)%1009)))if(!seen.has(s.law)&&pick.length<8&&!(s.odd&&pick.filter(q=>q.odd).length>3)){seen.add(s.law);pick.push(s)}pick.sort((a,b)=>a.t-b.t);
+ $("q").innerHTML=seven("resp","The tray was responding to what I was doing","not at all","completely")+seven("own","It felt like one place changing, not a string of separate tricks","tricks","one place")+seven("pred","By the end I could guess what it would do","never","mostly")+seven("more","I would have kept going","no","easily")+seven("mine","Some things seemed made for the way I in particular play","not at all","very much")+seven("stay","Things I made stayed the way I left them","never","always")+seven("took","What I made of things changed what they became","not at all","very much")+(signShots.length?`<fieldset><legend>You may have seen these. What did each seem to be? Any answer is right; skip any you did not notice.</legend>${signShots.slice(0,3).map((s,i)=>`<div class="ev"><img alt="" class="clip" data-i="${i}" src="${s.img}"><div><textarea name="sign${i}" aria-label="What this seemed to be"></textarea></div></div>`).join("")}</fieldset>`:"")+(pick.length?`<fieldset><legend>Where did each of these come from?</legend>${pick.map((s,i)=>`<div class="ev"><img alt="" src="${s.img}"><div><p>${PLAIN[s.law]}</p>${radio("ev"+i,["Something I did","Out of nowhere","Never noticed"])}</div></div>`).join("")}</fieldset>`:"")+`<fieldset><legend>What was it doing, in your own words?</legend><textarea name="what" aria-label="What was it doing"></textarea></fieldset><fieldset><legend>Did anything seem to answer your own way of playing? What?</legend><textarea name="mineWhat" aria-label="What seemed made for you"></textarea></fieldset><fieldset><legend>Which moment would you go back to?</legend><textarea name="best" aria-label="Moment to go back to"></textarea></fieldset><button class="go">Save answers</button> <button type="button" id="skip">Skip</button>`;
+ $("end").hidden=false;{let n=0;const cl=[...document.querySelectorAll("img.clip")];if(cl.length)setInterval(()=>{n++;for(const im of cl){const f=signShots[+im.dataset.i].fr;if(f&&f.length)im.src=f[n%f.length]}},130)}const bye=async a=>{put({k:"answers",a,asked:pick.map(s=>({law:s.law,st:s.st,t:s.t,w:s.w,b:s.b})),signs:signShots.slice(0,3).map(s=>({key:s.key,t:s.t}))});await flush();if(held){toast("Answers not saved yet: is the server running?",6000);return}over=true;$("end").firstElementChild.innerHTML=`<h1>Saved</h1><p>This session is ${id}. You can close the window.${ONLINE?` <a href="${mine(id)}" target="_blank" rel="noopener">Watch it again</a>.`:""}</p><button class="go" onclick="location.reload()">Play again</button>`};
+ $("q").onsubmit=e=>{e.preventDefault();bye(Object.fromEntries(new FormData(e.target)))};$("skip").onclick=()=>bye({})};
+fetch(window.TRAY_WASM||"/world.wasm").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>WebAssembly.instantiate(b,{})).then(m=>{W=m.instance.exports;mem=W.memory;W.new_world(7,0);const b=$("go");b.disabled=false;b.textContent="Start";requestAnimationFrame(frame);if(Q.has("test"))test()}).catch(()=>{$("go").textContent="Start";$("serr").textContent="The world did not load. Run ./play again from the tray folder."});
+</script></body></html>
