@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="face" cx="0.38" cy="0.30" r="0.80">
+      <stop offset="0" stop-color="#FFD3DC"/>
+      <stop offset="0.45" stop-color="#F7A7B8"/>
+      <stop offset="1" stop-color="#E07B93"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#B8506C" stop-opacity="0"/>
+      <stop offset="1" stop-color="#B8506C" stop-opacity="0.65"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#5A3A2E" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#5A3A2E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hole" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4E1A2C"/>
+      <stop offset="1" stop-color="#7C2E47"/>
+    </linearGradient>
+    <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE3E9" stop-opacity="0"/>
+      <stop offset="1" stop-color="#FFE3E9" stop-opacity="0.9"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- soft ground shadow -->
+  <ellipse cx="256" cy="300" rx="210" ry="160" fill="url(#shadow)"/>
+  <!-- the snout disc -->
+  <ellipse cx="256" cy="262" rx="196" ry="152" fill="url(#face)"/>
+  <!-- bevel: light top rim, darker underside -->
+  <ellipse cx="256" cy="262" rx="190" ry="146" fill="none" stroke="url(#rim)" stroke-width="12"/>
+  <!-- nostrils, tilted slightly outward -->
+  <g transform="rotate(-14 184 266)">
+    <ellipse cx="184" cy="266" rx="38" ry="62" fill="url(#hole)"/>
+    <ellipse cx="184" cy="270" rx="38" ry="62" fill="none" stroke="url(#lip)" stroke-width="7"/>
+  </g>
+  <g transform="rotate(14 328 266)">
+    <ellipse cx="328" cy="266" rx="38" ry="62" fill="url(#hole)"/>
+    <ellipse cx="328" cy="270" rx="38" ry="62" fill="none" stroke="url(#lip)" stroke-width="7"/>
+  </g>
+  <!-- gloss -->
+  <ellipse cx="178" cy="168" rx="78" ry="30" transform="rotate(-16 178 168)" fill="url(#gloss)"/>
+  <ellipse cx="282" cy="140" rx="14" ry="8" fill="#FFFFFF" fill-opacity="0.6"/>
+</svg>

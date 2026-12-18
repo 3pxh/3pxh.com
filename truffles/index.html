@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Truffles</title>
+  <meta name="description" content="A truffle pig for noticing wonder.">
+  <!-- A gift, not a launch: keep it out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#FBF4EA">
+  <link rel="icon" type="image/svg+xml" href="/truffles/snout.svg">
+  <meta property="og:title" content="Truffles">
+  <meta property="og:description" content="Something's been rooting around.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #FBF4EA; --paper-deep: #F3E6D3; --card: #FFFCF7; --line: #E6D6C1;
+      --ink: #3B2A22; --ink-soft: #7D685B; --ink-faint: #B09D8E;
+      --pink: #F4A3B4; --pink-light: #FCE1E6; --pink-deep: #D9708A; --snout-dark: #5E2136;
+      --blue: #1F5FD1; --green: #2E9E4F;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; background: var(--paper); }
+    body {
+      margin: 0; min-height: 100svh;
+      display: flex; flex-direction: column; align-items: center;
+      padding: max(48px, env(safe-area-inset-top)) 24px max(40px, env(safe-area-inset-bottom));
+      color: var(--ink); background: radial-gradient(ellipse at 50% 0%, var(--card), var(--paper) 60%);
+      font: 18px/1.6 Nunito, system-ui, -apple-system, sans-serif;
+    }
+    main { width: 100%; max-width: 30rem; text-align: center; }
+
+    .snout { width: 168px; height: 168px; margin: 8px auto 4px; display: block; animation: sniff 6s ease-in-out infinite; transform-origin: 50% 60%; }
+    @keyframes sniff {
+      0%, 70%, 100% { transform: translateY(0) rotate(0); }
+      74% { transform: translateY(-3px) rotate(-2deg); }
+      78% { transform: translateY(0) rotate(1.5deg); }
+      82% { transform: translateY(-2px) rotate(-1deg); }
+      86% { transform: translateY(0) rotate(0); }
+    }
+    @media (prefers-reduced-motion: reduce) { .snout { animation: none; } }
+
+    h1 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: clamp(2.8rem, 12vw, 4rem); line-height: 1; letter-spacing: -0.02em; margin: 12px 0 0; }
+    .for { margin: 10px 0 0; color: var(--ink-soft); font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 1.15rem; }
+
+    .lines { margin: 36px 0 0; padding: 0; list-style: none; }
+    .lines li { margin: 0 0 14px; }
+    .lines li:last-child { margin-bottom: 0; }
+
+    .dots { display: flex; gap: 10px; justify-content: center; margin: 32px 0 0; }
+    .dots span { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+    .dots .b { background: var(--blue); }
+    .dots .g { background: var(--green); }
+
+    .get {
+      display: inline-block; margin: 36px 0 0; padding: 16px 32px;
+      background: var(--pink); color: var(--snout-dark); text-decoration: none;
+      font-weight: 700; font-size: 1.1rem; border-radius: 999px;
+      box-shadow: 0 2px 0 var(--pink-deep), 0 8px 24px rgba(217, 112, 138, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .get:hover { transform: translateY(-1px); box-shadow: 0 3px 0 var(--pink-deep), 0 12px 28px rgba(217, 112, 138, 0.3); }
+    .get:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--pink-deep), 0 4px 12px rgba(217, 112, 138, 0.25); }
+    .get:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+    .small { margin: 12px 0 0; font-size: 0.9rem; color: var(--ink-soft); }
+
+    details { margin: 40px auto 0; max-width: 26rem; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px 20px; }
+    summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--ink-soft); }
+    details ol { margin: 0 0 16px; padding-left: 1.2em; font-size: 0.95rem; }
+    details li { margin: 0 0 8px; }
+
+    footer { margin-top: auto; padding-top: 56px; font-size: 0.85rem; color: var(--ink-faint); }
+    footer a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="snout" src="/truffles/snout.svg" alt="A pink pig snout" width="168" height="168">
+    <h1>Truffles</h1>
+    <p class="for">for Benjamin</p>
+
+    <ul class="lines">
+      <li>Something's been rooting around in the leaf litter.</li>
+      <li>It wants one picture and a few words a day.<br>Maybe a seed, if you'd like something to look for.</li>
+      <li>The rest turns up when it turns up.</li>
+    </ul>
+
+    <div class="dots" aria-hidden="true">
+      <span class="b"></span><span class="b"></span><span class="g"></span><span class="b"></span><span></span><span></span><span></span>
+    </div>
+
+    <a class="get" href="https://drive.google.com/file/d/1VOVuAkHMLh4QIMMzXJ7P3BoehA7Lo8LL/view?usp=sharing">Dig it up</a>
+    <p class="small">For Android. Open this on your phone.</p>
+
+    <details>
+      <summary>Getting it onto the phone</summary>
+      <ol>
+        <li>Tap <em>Dig it up</em>, then download the file from Google Drive.</li>
+        <li>Open the downloaded <code>.apk</code>. If Android asks, allow installs from that app (Drive, Chrome or Files).</li>
+        <li>Play Protect may say it doesn't know this app. It's a gift, not a store app: choose <em>Install anyway</em>.</li>
+        <li>Open Truffles. It'll take it from there.</li>
+      </ol>
+    </details>
+  </main>
+
+  <footer><a href="/">Three Pixel Heart</a></footer>
+</body>
+</html>
